@@ -1,0 +1,21 @@
+{% load warehouse_tags %}{% comment %}
+  Одно поле формы: подпись над полем, подсказка и ошибки красным.
+  Использование: {% include 'includes/field.html' with field=form.name %}
+{% endcomment %}
+{% if field|is_checkbox %}
+  <div class="form-check form-switch mb-3">
+    {{ field|bs }}
+    <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+{% else %}
+  <div class="mb-3">
+    <label class="form-label fw-medium" for="{{ field.id_for_label }}">
+      {{ field.label }}{% if field.field.required %} <span class="text-danger" title="Обязательное поле">*</span>{% endif %}
+    </label>
+    {{ field|bs }}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+  </div>
+{% endif %}

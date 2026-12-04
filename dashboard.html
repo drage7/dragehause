@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% load warehouse_tags %}
+
+{% block title %}Главная{% endblock %}
+
+{% block content %}
+{% now "l, j E Y" as today_str %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <div class="text-secondary mb-1">{{ today_str|capfirst }}</div>
+    <h1 class="h2 fw-semibold mb-0">{{ greeting }}, {{ user.first_name|default:user.username }}</h1>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'receipt' %}" class="btn btn-success"><i class="bi bi-box-arrow-in-down me-1"></i>Поступление</a>
+    <a href="{% url 'issue' %}" class="btn btn-primary"><i class="bi bi-box-arrow-up me-1"></i>Отпуск</a>
+    <a href="{% url 'write_off' %}" class="btn btn-outline-danger bg-white"><i class="bi bi-trash3 me-1"></i>Списание</a>
+  </div>
+</div>
+
+{# ---------- Карточки с цифрами ---------- #}
+<div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+  <div class="col">
+    <a href="{% url 'medicine_list' %}" class="card h-100 border-0 shadow-sm text-decoration-none">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary">Препаратов</span>
+          <i class="bi bi-capsule fs-5 text-pharm"></i>
+        </div>
+        <div class="display-6 fw-semibold text-body">{{ stats.medicines }}</div>
+        <div class="small text-secondary">в номенклатуре</div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{% url 'batch_list' %}" class="card h-100 border-0 shadow-sm text-decoration-none">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary">Партий</span>
+          <i class="bi bi-box-seam fs-5 text-pharm"></i>
+        </div>
+        <div class="display-6 fw-semibold text-body">{{ stats.batches }}</div>
+        <div class="small text-secondary">с остатком на складе</div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{% url 'batch_list' %}?status=expired" class="card h-100 border-0 shadow-sm text-decoration-none {% if stats.expired %}border-start border-4 border-danger{% endif %}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary">Просрочено</span>
+          <i class="bi bi-calendar2-x fs-5 {% if stats.expired %}text-danger{% else %}text-secondary{% endif %}"></i>
+        </div>
+        <div class="display-6 fw-semibold {% if stats.expired %}text-danger{% else %}text-body{% endif %}">{{ stats.expired }}</div>
+        <div class="small text-secondary">{% if stats.expired %}партий нужно списать{% else %}просроченных нет{% endif %}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{% url 'batch_list' %}?status=expiring" class="card h-100 border-0 shadow-sm text-decoration-none {% if stats.expiring %}border-start border-4 border-warning{% endif %}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary">Истекает</span>
+          <i class="bi bi-hourglass-split fs-5 {% if stats.expiring %}text-warning{% else %}text-secondary{% endif %}"></i>
+        </div>
+        <div class="display-6 fw-semibold text-body">{{ stats.expiring }}</div>
+        <div class="small text-secondary">в ближайшие {{ warning_days }} дней</div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{% url 'medicine_list' %}?below_min=1" class="card h-100 border-0 shadow-sm text-decoration-none {% if stats.below_min %}border-start border-4 border-warning{% endif %}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary">Ниже минимума</span>
+          <i class="bi bi-graph-down-arrow fs-5 {% if stats.below_min %}text-warning{% else %}text-secondary{% endif %}"></i>
+        </div>
+        <div class="display-6 fw-semibold text-body">{{ stats.below_min }}</div>
+        <div class="small text-secondary">{% if stats.below_min %}пора заказать{% else %}запасов хватает{% endif %}</div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  {# ---------- Ближайшие сроки ---------- #}
+  <div class="col-xl-8">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-3 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 class="h5 fw-semibold mb-0">Ближайшие истекающие сроки</h2>
+          <div class="small text-secondary">Партии с остатком, отсортированные по дате окончания срока</div>
+        </div>
+        <a href="{% url 'batch_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-list-ul me-1"></i>Все партии</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="ps-3">Препарат</th>
+              <th>Серия</th>
+              <th>Годен до</th>
+              <th>Статус</th>
+              <th class="text-end pe-3">Остаток, уп.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for batch in upcoming %}
+              <tr>
+                <td class="ps-3 stripe stripe-{{ batch.expiry_color }}">
+                  <a href="{% url 'medicine_detail' batch.medicine.pk %}" class="fw-medium link-body-emphasis text-decoration-none">{{ batch.medicine.name }}</a>
+                  <div class="small text-secondary">{{ batch.medicine.dosage }}, {{ batch.medicine.get_form_display|lower }}</div>
+                </td>
+                <td class="tabular">{{ batch.series }}</td>
+                <td class="tabular text-nowrap">
+                  {{ batch.expiry_date|date:"d.m.Y" }}
+                  <div class="small text-secondary">{{ batch|expiry_hint }}</div>
+                </td>
+                <td><span class="badge rounded-pill {{ batch.expiry_badge_class }}">{{ batch.expiry_status_label }}</span></td>
+                <td class="text-end pe-3 tabular fw-medium">{{ batch.quantity|num }}</td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="5" class="text-center text-secondary py-5">
+                  <i class="bi bi-inbox fs-3 d-block mb-2"></i>Записей пока нет
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4 d-flex flex-column gap-4">
+    {# ---------- Что сделать сегодня ---------- #}
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h2 class="h5 fw-semibold mb-3">Что сделать сегодня</h2>
+        {% for item in todo %}
+          <div class="d-flex align-items-center gap-3 {% if not forloop.last %}mb-3 pb-3 border-bottom{% endif %}">
+            <span class="page-icon bg-{{ item.color }}-subtle text-{{ item.color }}-emphasis fs-5"><i class="bi {{ item.icon }}"></i></span>
+            <div class="flex-grow-1 small">{{ item.text }}</div>
+            <a href="{% url item.url %}{{ item.query|default:'' }}" class="btn btn-sm btn-outline-secondary text-nowrap">{{ item.button }}</a>
+          </div>
+        {% empty %}
+          <div class="d-flex align-items-center gap-3">
+            <span class="page-icon bg-success-subtle text-success fs-5"><i class="bi bi-check2-circle"></i></span>
+            <div class="small">Всё в порядке: просроченных партий нет, запасов хватает.</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {# ---------- Последние операции ---------- #}
+    <div class="card border-0 shadow-sm flex-grow-1">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h5 fw-semibold mb-0">Последние операции</h2>
+          <a href="{% url 'operation_list' %}" class="small">Весь журнал</a>
+        </div>
+        {% for op in recent_operations %}
+          <div class="d-flex align-items-start gap-3 {% if not forloop.last %}mb-3{% endif %}">
+            <i class="bi {{ op.icon }} text-{{ op.color }} fs-5 lh-1 mt-1"></i>
+            <div class="flex-grow-1 small lh-sm">
+              <div class="fw-medium">{{ op.batch.medicine.name }} {{ op.batch.medicine.dosage }}</div>
+              <div class="text-secondary">{{ op.get_op_type_display }} · {{ op.date|date:"d.m H:i" }}{% if op.user %} · {{ op.user.first_name|default:op.user.username }}{% endif %}</div>
+            </div>
+            <span class="fw-semibold tabular text-{{ op.color }}">{{ op.signed_quantity }}</span>
+          </div>
+        {% empty %}
+          <div class="small text-secondary">Записей пока нет</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

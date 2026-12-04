@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% load warehouse_tags %}
+
+{% block title %}{{ medicine.name }}{% endblock %}
+
+{% block content %}
+<nav aria-label="Навигация" class="mb-3">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'medicine_list' %}">Препараты</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ medicine.name }} {{ medicine.dosage }}</li>
+  </ol>
+</nav>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div class="d-flex gap-3">
+        <span class="page-icon bg-pharm-subtle text-pharm"><i class="bi bi-capsule"></i></span>
+        <div>
+          <h1 class="h3 fw-semibold mb-1">{{ medicine.name }} <span class="text-secondary fw-normal">{{ medicine.dosage }}</span></h1>
+          <div class="text-secondary mb-2">{{ medicine.inn }} · {{ medicine.get_form_display }} · {{ medicine.manufacturer }}</div>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge text-bg-light border">{{ medicine.category.name }}</span>
+            {% if medicine.is_prescription %}
+              <span class="badge text-bg-light border"><i class="bi bi-file-earmark-medical me-1"></i>Рецептурный</span>
+            {% else %}
+              <span class="badge text-bg-light border">Без рецепта</span>
+            {% endif %}
+            {% if medicine.storage == 'fridge' %}
+              <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><i class="bi bi-snow me-1"></i>Холодильник 2–8 °C</span>
+            {% else %}
+              <span class="badge text-bg-light border"><i class="bi bi-thermometer-half me-1"></i>Комнатная температура</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'receipt' %}?medicine={{ medicine.pk }}" class="btn btn-success"><i class="bi bi-box-arrow-in-down me-1"></i>Поступление</a>
+        {% if is_manager %}
+          <a href="{% url 'medicine_update' medicine.pk %}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Изменить</a>
+          <a href="{% url 'medicine_delete' medicine.pk %}" class="btn btn-outline-danger"><i class="bi bi-trash3 me-1"></i>Удалить</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <hr class="my-4">
+
+    <div class="row g-3 text-center text-md-start">
+      <div class="col-6 col-md-3">
+        <div class="text-secondary small">Общий остаток</div>
+        <div class="fs-4 fw-semibold tabular {% if medicine.is_below_min %}text-danger{% endif %}">{{ medicine.total_stock|num }} уп.</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary small">Минимальный остаток</div>
+        <div class="fs-4 fw-semibold tabular">{{ medicine.min_stock|num }} уп.</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary small">Партий с остатком</div>
+        <div class="fs-4 fw-semibold tabular">{{ active_batches_count }}</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary small">Стоимость остатка</div>
+        <div class="fs-4 fw-semibold tabular">{{ stock_value|rub }}</div>
+      </div>
+    </div>
+    {% if medicine.is_below_min %}
+      <div class="alert alert-warning border-0 mt-4 mb-0 d-flex gap-2">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div>Остаток ниже минимального на {{ deficit|num }} уп. — оформите заказ у поставщика.</div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 pt-3 pb-2">
+        <h2 class="h5 fw-semibold mb-0">Партии</h2>
+        <div class="small text-secondary">Сначала партии с остатком, по сроку годности</div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="ps-3">Серия</th>
+              <th>Поставщик</th>
+              <th>Годен до</th>
+              <th class="text-end">Цена, ₽</th>
+              <th class="text-end">Остаток</th>
+              <th class="text-end pe-3">Действия</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for batch in batches %}
+              <tr {% if not batch.quantity %}class="text-secondary"{% endif %}>
+                <td class="ps-3 tabular stripe {% if batch.quantity %}stripe-{{ batch.expiry_color }}{% else %}stripe-light{% endif %}">
+                  {{ batch.series }}
+                  <div class="small text-secondary">поступила {{ batch.received_date|date:"d.m.Y" }}</div>
+                </td>
+                <td>{{ batch.supplier.name }}</td>
+                <td class="text-nowrap">
+                  <span class="tabular">{{ batch.expiry_date|date:"d.m.Y" }}</span>
+                  {% if batch.quantity %}<span class="badge rounded-pill {{ batch.expiry_badge_class }} ms-1">{{ batch.expiry_status_label }}</span>{% endif %}
+                </td>
+                <td class="text-end tabular">{{ batch.purchase_price }}</td>
+                <td class="text-end tabular fw-medium">{% if batch.quantity %}{{ batch.quantity|num }}{% else %}<span class="small">нет</span>{% endif %}</td>
+                <td class="text-end pe-3 text-nowrap">
+                  {% if batch.quantity %}
+                    {% if not batch.is_expired %}
+                      <a href="{% url 'issue' %}?batch={{ batch.pk }}" class="btn btn-sm btn-outline-primary" title="Отпустить"><i class="bi bi-box-arrow-up"></i></a>
+                    {% endif %}
+                    <a href="{% url 'write_off' %}?batch={{ batch.pk }}{% if batch.is_expired %}&reason=expired{% endif %}" class="btn btn-sm btn-outline-danger" title="Списать"><i class="bi bi-trash3"></i></a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-secondary py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>Записей пока нет</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h2 class="h5 fw-semibold mb-3">Движение по препарату</h2>
+        {% for op in operations %}
+          <div class="d-flex align-items-start gap-3 {% if not forloop.last %}mb-3{% endif %}">
+            <i class="bi {{ op.icon }} text-{{ op.color }} fs-5 lh-1 mt-1"></i>
+            <div class="flex-grow-1 small lh-sm">
+              <div class="fw-medium">{{ op.get_op_type_display }}{% if op.reason %}: {{ op.get_reason_display|lower }}{% endif %}</div>
+              <div class="text-secondary">серия {{ op.batch.series }} · {{ op.date|date:"d.m.Y H:i" }}</div>
+            </div>
+            <span class="fw-semibold tabular text-{{ op.color }}">{{ op.signed_quantity }}</span>
+          </div>
+        {% empty %}
+          <div class="small text-secondary">Записей пока нет</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

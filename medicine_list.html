@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% load warehouse_tags %}
+
+{% block title %}Препараты{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div class="d-flex align-items-center gap-3">
+    <span class="page-icon bg-pharm-subtle text-pharm"><i class="bi bi-capsule"></i></span>
+    <div>
+      <h1 class="h3 fw-semibold mb-0">Препараты</h1>
+      <div class="text-secondary">Номенклатура склада и общий остаток по всем партиям</div>
+    </div>
+  </div>
+  {% if is_manager %}
+    <a href="{% url 'medicine_create' %}" class="btn btn-success"><i class="bi bi-plus-lg me-1"></i>Добавить препарат</a>
+  {% endif %}
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white border-0 py-3">
+    <form method="get" class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-secondary"></i></span>
+          <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Название или МНН" aria-label="Поиск по названию или МНН">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select name="category" class="form-select" aria-label="Категория">
+          <option value="">Все категории</option>
+          {% for category in categories %}
+            <option value="{{ category.pk }}" {% if category_id == category.pk|stringformat:'d' %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="below_min" name="below_min" value="1" {% if below_min %}checked{% endif %}>
+          <label class="form-check-label small" for="below_min">Ниже минимума</label>
+        </div>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-secondary flex-grow-1"><i class="bi bi-funnel me-1"></i>Найти</button>
+        {% if q or category_id or below_min %}
+          <a href="{% url 'medicine_list' %}" class="btn btn-link text-secondary px-2" title="Сбросить фильтры"><i class="bi bi-x-lg"></i></a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-striped align-middle mb-0">
+      <thead>
+        <tr>
+          <th class="ps-3">Препарат</th>
+          <th>МНН</th>
+          <th>Категория</th>
+          <th class="text-center">Рецепт</th>
+          <th class="text-end">Остаток, уп.</th>
+          <th class="text-end">Минимум</th>
+          <th class="text-end pe-3">Действия</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for medicine in page_obj %}
+          <tr {% if medicine.is_below_min %}class="table-warning"{% endif %}>
+            <td class="ps-3">
+              <a href="{% url 'medicine_detail' medicine.pk %}" class="fw-medium link-body-emphasis text-decoration-none">{{ medicine.name }}</a>
+              <div class="small text-secondary">
+                {{ medicine.dosage }}, {{ medicine.get_form_display|lower }}
+                {% if medicine.storage == 'fridge' %}<i class="bi bi-snow text-info ms-1" title="Хранить в холодильнике 2–8 °C"></i>{% endif %}
+              </div>
+            </td>
+            <td class="text-secondary">{{ medicine.inn }}</td>
+            <td>{{ medicine.category.name }}</td>
+            <td class="text-center">
+              {% if medicine.is_prescription %}<span class="badge text-bg-light border">Rx</span>{% else %}<span class="text-secondary">—</span>{% endif %}
+            </td>
+            <td class="text-end tabular">
+              {% if medicine.is_below_min %}
+                <span class="fw-semibold text-danger" title="Остаток ниже минимального"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ medicine.stock|num }}</span>
+              {% else %}
+                <span class="fw-medium">{{ medicine.stock|num }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end tabular text-secondary">{{ medicine.min_stock|num }}</td>
+            <td class="text-end pe-3 text-nowrap">
+              <a href="{% url 'medicine_detail' medicine.pk %}" class="btn btn-sm btn-outline-secondary" title="Карточка и партии"><i class="bi bi-eye"></i></a>
+              {% if is_manager %}
+                <a href="{% url 'medicine_update' medicine.pk %}" class="btn btn-sm btn-outline-primary" title="Изменить"><i class="bi bi-pencil"></i></a>
+                <a href="{% url 'medicine_delete' medicine.pk %}" class="btn btn-sm btn-outline-danger" title="Удалить"><i class="bi bi-trash3"></i></a>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-secondary py-5">
+              <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+              {% if q or category_id or below_min %}Ничего не найдено — измените условия поиска{% else %}Записей пока нет{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' %}
+</div>
+{% endblock %}

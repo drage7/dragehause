@@ -1,0 +1,12 @@
+{% comment %}Общие ошибки формы (не привязанные к полю) — красная плашка над формой.{% endcomment %}
+{% if form.non_field_errors %}
+  <div class="alert alert-danger border-0 d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-octagon-fill"></i>
+    <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+  </div>
+{% elif form.errors %}
+  <div class="alert alert-danger border-0 d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-octagon-fill"></i>
+    <div>Проверьте поля, выделенные красным.</div>
+  </div>
+{% endif %}

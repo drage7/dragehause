@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% load warehouse_tags %}
+
+{% block title %}Остатки на складе{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 d-print-none">
+  <div class="d-flex align-items-center gap-3">
+    <span class="page-icon bg-pharm-subtle text-pharm"><i class="bi bi-clipboard-data"></i></span>
+    <div>
+      <h1 class="h3 fw-semibold mb-0">Отчёт «Остатки на складе»</h1>
+      <div class="text-secondary">Сводка по каждому препарату с итогом по складу</div>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="get" class="d-flex gap-2">
+      <select name="category" class="form-select" aria-label="Категория">
+        <option value="">Все категории</option>
+        {% for category in categories %}
+          <option value="{{ category.pk }}" {% if category_id == category.pk|stringformat:'d' %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-outline-secondary text-nowrap"><i class="bi bi-funnel me-1"></i>Показать</button>
+    </form>
+    <button type="button" class="btn btn-dark text-nowrap" onclick="window.print()"><i class="bi bi-printer me-1"></i>Печать</button>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-4">
+    {# Шапка документа — видна и на экране, и при печати #}
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <div class="d-flex align-items-center gap-2 fw-semibold text-pharm mb-1"><i class="bi bi-plus-square-fill"></i>Аптечный склад</div>
+        <h2 class="h4 fw-semibold mb-0">Остатки на складе на {{ today|date:"j E Y" }} г.</h2>
+        {% if category_id %}{% for category in categories %}{% if category_id == category.pk|stringformat:'d' %}<div class="text-secondary">Категория: {{ category.name }}</div>{% endif %}{% endfor %}{% endif %}
+      </div>
+      <div class="text-secondary small text-md-end">
+        Сформирован {{ generated_at|date:"d.m.Y H:i" }}<br>
+        Сотрудник: {{ user.get_full_name|default:user.username }}
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3"><div class="border rounded-3 p-3 h-100"><div class="small text-secondary">Наименований</div><div class="fs-5 fw-semibold tabular">{{ rows|length }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="border rounded-3 p-3 h-100"><div class="small text-secondary">Всего упаковок</div><div class="fs-5 fw-semibold tabular">{{ total_stock|num }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="border rounded-3 p-3 h-100"><div class="small text-secondary">Стоимость по закупке</div><div class="fs-5 fw-semibold tabular">{{ total_value|rub }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="border rounded-3 p-3 h-100"><div class="small text-secondary">Ниже минимума</div><div class="fs-5 fw-semibold tabular {% if below_min_count %}text-danger{% endif %}">{{ below_min_count }}</div></div></div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover table-striped table-bordered align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="text-center">№</th>
+            <th>Препарат</th>
+            <th>Форма, дозировка</th>
+            <th class="text-end">Партий</th>
+            <th>Ближайший срок</th>
+            <th class="text-end">Остаток, уп.</th>
+            <th class="text-end">Минимум</th>
+            <th class="text-end">Стоимость, ₽</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in rows %}
+            {% ifchanged m.category_id %}
+              <tr><td colspan="8" class="fw-semibold bg-pharm-subtle">{{ m.category.name }}</td></tr>
+            {% endifchanged %}
+            <tr>
+              <td class="text-center text-secondary tabular">{{ forloop.counter }}</td>
+              <td>
+                <span class="fw-medium">{{ m.name }}</span>
+                <span class="small text-secondary d-block">{{ m.inn }}</span>
+              </td>
+              <td class="small">{{ m.get_form_display }}, {{ m.dosage }}</td>
+              <td class="text-end tabular">{{ m.batches_count }}</td>
+              <td class="tabular text-nowrap">
+                {% if m.nearest_expiry %}
+                  {{ m.nearest_expiry|date:"d.m.Y" }}
+                  {% if m.nearest_expiry < today %}<span class="badge text-bg-danger ms-1">просрочено</span>
+                  {% elif m.nearest_expiry < warning_date %}<span class="badge text-bg-warning ms-1">истекает</span>{% endif %}
+                {% else %}<span class="text-secondary">—</span>{% endif %}
+              </td>
+              <td class="text-end tabular fw-semibold {% if m.stock < m.min_stock %}text-danger{% endif %}">
+                {% if m.stock < m.min_stock %}<i class="bi bi-exclamation-triangle-fill me-1 d-print-none"></i>{% endif %}{{ m.stock|num }}
+              </td>
+              <td class="text-end tabular text-secondary">{{ m.min_stock|num }}</td>
+              <td class="text-end tabular">{{ m.value|rub }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="text-center text-secondary py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>Записей пока нет</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if rows %}
+        <tfoot>
+          <tr class="fw-semibold">
+            <td colspan="5" class="text-end">Итого по складу:</td>
+            <td class="text-end tabular">{{ total_stock|num }}</td>
+            <td></td>
+            <td class="text-end tabular">{{ total_value|rub }}</td>
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+
+    <div class="d-none d-print-flex justify-content-between mt-5 pt-4 small">
+      <div>Кладовщик ____________________ / {{ user.get_full_name|default:user.username }}</div>
+      <div>Заведующий ____________________ / ____________</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<nav aria-label="Навигация" class="mb-3">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'medicine_list' %}">Препараты</a></li>
+    {% if medicine %}<li class="breadcrumb-item"><a href="{% url 'medicine_detail' medicine.pk %}">{{ medicine.name }} {{ medicine.dosage }}</a></li>{% endif %}
+    <li class="breadcrumb-item active" aria-current="page">{{ title }}</li>
+  </ol>
+</nav>
+
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-8">
+    <div class="d-flex align-items-center gap-3 mb-4">
+      <span class="page-icon bg-pharm-subtle text-pharm"><i class="bi bi-capsule"></i></span>
+      <div>
+        <h1 class="h3 fw-semibold mb-0">{{ title }}</h1>
+        <div class="text-secondary">Поля со звёздочкой обязательны</div>
+      </div>
+    </div>
+
+    <form method="post" novalidate class="card border-0 shadow-sm">
+      {% csrf_token %}
+      <div class="card-body p-4">
+        {% include 'includes/form_errors.html' %}
+
+        <h2 class="h6 fw-semibold text-secondary mb-3">Наименование</h2>
+        <div class="row">
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.name %}</div>
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.inn %}</div>
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.category %}</div>
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.manufacturer %}</div>
+        </div>
+
+        <hr class="my-3">
+        <h2 class="h6 fw-semibold text-secondary mb-3">Форма выпуска и хранение</h2>
+        <div class="row">
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.form %}</div>
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.dosage %}</div>
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.storage %}</div>
+          <div class="col-md-6">{% include 'includes/field.html' with field=form.min_stock %}</div>
+          <div class="col-12">{% include 'includes/field.html' with field=form.is_prescription %}</div>
+        </div>
+      </div>
+      <div class="card-footer bg-white border-0 px-4 pb-4 pt-0 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-success"><i class="bi bi-check-lg me-1"></i>Сохранить</button>
+        <a href="{% if medicine %}{% url 'medicine_detail' medicine.pk %}{% else %}{% url 'medicine_list' %}{% endif %}" class="btn btn-outline-secondary">Отмена</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

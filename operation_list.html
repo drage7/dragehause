@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load warehouse_tags %}
+
+{% block title %}Журнал операций{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div class="d-flex align-items-center gap-3">
+    <span class="page-icon bg-pharm-subtle text-pharm"><i class="bi bi-journal-text"></i></span>
+    <div>
+      <h1 class="h3 fw-semibold mb-0">Журнал операций</h1>
+      <div class="text-secondary">Все поступления, отпуски и списания</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body d-flex align-items-center gap-3">
+      <span class="page-icon bg-success-subtle text-success"><i class="bi bi-box-arrow-in-down"></i></span>
+      <div><div class="small text-secondary">Поступило</div><div class="fs-4 fw-semibold tabular">{{ totals.receipt|num }} уп.</div></div>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body d-flex align-items-center gap-3">
+      <span class="page-icon bg-primary-subtle text-primary"><i class="bi bi-box-arrow-up"></i></span>
+      <div><div class="small text-secondary">Отпущено</div><div class="fs-4 fw-semibold tabular">{{ totals.issue|num }} уп.</div></div>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body d-flex align-items-center gap-3">
+      <span class="page-icon bg-danger-subtle text-danger"><i class="bi bi-trash3"></i></span>
+      <div><div class="small text-secondary">Списано</div><div class="fs-4 fw-semibold tabular">{{ totals.write_off|num }} уп.</div></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white border-0 py-3">
+    <form method="get" class="row g-2 align-items-end" novalidate>
+      <div class="col-md-3">
+        <label class="form-label small text-secondary mb-1" for="{{ form.op_type.id_for_label }}">{{ form.op_type.label }}</label>
+        {{ form.op_type|bs }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-secondary mb-1" for="{{ form.date_from.id_for_label }}">Период с</label>
+        {{ form.date_from|bs }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-secondary mb-1" for="{{ form.date_to.id_for_label }}">по</label>
+        {{ form.date_to|bs }}
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-secondary flex-grow-1"><i class="bi bi-funnel me-1"></i>Показать</button>
+        {% if request.GET %}<a href="{% url 'operation_list' %}" class="btn btn-link text-secondary px-2" title="Сбросить фильтры"><i class="bi bi-x-lg"></i></a>{% endif %}
+      </div>
+      {% if form.non_field_errors %}
+        <div class="col-12"><div class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>{{ form.non_field_errors.0 }}</div></div>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-striped align-middle mb-0">
+      <thead>
+        <tr>
+          <th class="ps-3">Дата и время</th>
+          <th>Операция</th>
+          <th>Препарат</th>
+          <th>Серия</th>
+          <th class="text-end">Количество</th>
+          <th>Сотрудник</th>
+          <th class="pe-3">Причина / комментарий</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for op in page_obj %}
+          <tr>
+            <td class="ps-3 tabular text-nowrap">{{ op.date|date:"d.m.Y" }} <span class="text-secondary">{{ op.date|date:"H:i" }}</span></td>
+            <td><span class="badge rounded-pill {{ op.badge_class }}"><i class="bi {{ op.icon }} me-1"></i>{{ op.get_op_type_display }}</span></td>
+            <td>
+              <a href="{% url 'medicine_detail' op.batch.medicine.pk %}" class="fw-medium link-body-emphasis text-decoration-none">{{ op.batch.medicine.name }}</a>
+              <span class="small text-secondary">{{ op.batch.medicine.dosage }}</span>
+            </td>
+            <td class="tabular">{{ op.batch.series }}</td>
+            <td class="text-end tabular fw-semibold text-{{ op.color }}">{{ op.signed_quantity }}</td>
+            <td class="text-nowrap">{{ op.user.get_full_name|default:op.user.username|default:"—" }}</td>
+            <td class="pe-3 small">
+              {% if op.reason %}<span class="fw-medium">{{ op.get_reason_display }}</span>{% if op.comment %}<br>{% endif %}{% endif %}
+              <span class="text-secondary">{{ op.comment }}</span>
+              {% if not op.reason and not op.comment %}<span class="text-secondary">—</span>{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-secondary py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>{% if request.GET %}За выбранный период операций нет{% else %}Записей пока нет{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' %}
+</div>
+{% endblock %}

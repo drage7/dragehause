@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}Нет доступа{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card border-0 shadow-sm text-center">
+      <div class="card-body p-5">
+        <i class="bi bi-shield-lock fs-1 text-danger d-block mb-3"></i>
+        <h1 class="h4 fw-semibold">Нет доступа</h1>
+        <p class="text-secondary mb-4">
+          {% if exception %}{{ exception }}{% else %}У вашей учётной записи нет прав на это действие.{% endif %}
+          Если доступ нужен, обратитесь к заведующему складом.
+        </p>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+          <i class="bi bi-house-door me-1"></i>На главную
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

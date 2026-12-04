@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% comment %}Общий шаблон для форм «Поступление», «Отпуск» и «Списание».{% endcomment %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <span class="page-icon bg-{{ color }} text-white"><i class="bi {{ icon }}"></i></span>
+  <div>
+    <h1 class="h3 fw-semibold mb-0">{{ title }}</h1>
+    <div class="text-secondary">{{ subtitle }}</div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" novalidate class="card border-0 shadow-sm border-top border-4 border-{{ color }}">
+      {% csrf_token %}
+      <div class="card-body p-4 pb-2">
+        {% include 'includes/form_errors.html' %}
+
+        {% if form.medicine %}
+          {# Поступление #}
+          <div class="row">
+            <div class="col-md-7">{% include 'includes/field.html' with field=form.medicine %}</div>
+            <div class="col-md-5">{% include 'includes/field.html' with field=form.supplier %}</div>
+            <div class="col-md-6">{% include 'includes/field.html' with field=form.series %}</div>
+            <div class="col-md-6">{% include 'includes/field.html' with field=form.expiry_date %}</div>
+            <div class="col-md-6">{% include 'includes/field.html' with field=form.purchase_price %}</div>
+            <div class="col-md-6">{% include 'includes/field.html' with field=form.quantity %}</div>
+            <div class="col-12">{% include 'includes/field.html' with field=form.comment %}</div>
+          </div>
+        {% else %}
+          {# Отпуск и списание #}
+          {% include 'includes/field.html' with field=form.batch %}
+          <div class="row">
+            <div class="{% if form.reason %}col-md-5{% else %}col-12{% endif %}">{% include 'includes/field.html' with field=form.quantity %}</div>
+            {% if form.reason %}<div class="col-md-7">{% include 'includes/field.html' with field=form.reason %}</div>{% endif %}
+          </div>
+          {% include 'includes/field.html' with field=form.comment %}
+        {% endif %}
+      </div>
+      <div class="card-footer bg-white border-0 px-4 pb-4 pt-0 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-{{ color }}"><i class="bi {{ icon }} me-1"></i>{{ button }}</button>
+        <a href="{% url 'batch_list' %}" class="btn btn-outline-secondary">К остаткам</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-5 d-flex flex-column gap-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3"><i class="bi bi-lightbulb me-2 text-warning"></i>Памятка</h2>
+        <ul class="list-unstyled small mb-0 d-grid gap-2">
+          {% for hint in hints %}
+            <li class="d-flex gap-2"><i class="bi bi-check2 text-success"></i><span>{{ hint }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-semibold mb-0">Последние операции «{{ title|lower }}»</h2>
+          <a href="{% url 'operation_list' %}" class="small">Журнал</a>
+        </div>
+        {% for op in recent %}
+          <div class="d-flex align-items-start gap-3 {% if not forloop.last %}mb-3{% endif %}">
+            <i class="bi {{ op.icon }} text-{{ op.color }} lh-1 mt-1"></i>
+            <div class="flex-grow-1 small lh-sm">
+              <div class="fw-medium">{{ op.batch.medicine.name }} {{ op.batch.medicine.dosage }}</div>
+              <div class="text-secondary">серия {{ op.batch.series }} · {{ op.date|date:"d.m H:i" }}{% if op.reason %} · {{ op.get_reason_display|lower }}{% endif %}</div>
+            </div>
+            <span class="fw-semibold tabular small text-{{ op.color }}">{{ op.signed_quantity }}</span>
+          </div>
+        {% empty %}
+          <div class="small text-secondary">Записей пока нет</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
